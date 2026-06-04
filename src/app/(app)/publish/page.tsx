@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useAccount, useConnectorClient } from "wagmi"
 import { CONDITION_TYPES } from "@/lib/mock-data"
 import { useCDRClient, createVault } from "@/lib/cdr-client"
+import { savePublishedVault } from "@/lib/published-vaults"
 import {
   CheckIcon,
   UploadIcon,
@@ -14,7 +15,7 @@ import {
   SkullIcon,
   CONDITION_ICON_MAP,
 } from "@/components/shared/Icons"
-import type { ConditionType } from "@/types"
+import type { Category, ConditionType } from "@/types"
 
 function StepIndicator({ step }: { step: number }) {
   const steps = ["Upload", "Access conditions", "Confirm"]
@@ -262,6 +263,28 @@ export default function PublishPage() {
       setPubTxHash(
         hash.slice(0, 10) + "…" + hash.slice(-4)
       )
+      savePublishedVault({
+        id: String(result.uuid),
+        name: name || "Untitled Vault",
+        category: category as Category,
+        desc,
+        price: Number(cfg.price) || 0,
+        queries: 0,
+        provider: address,
+        liveQueried: false,
+        schema: [
+          "record_id",
+          "encrypted_payload",
+          "created_at",
+          "source_file",
+        ],
+        conditions: Object.keys(conds).filter(
+          (k): k is ConditionType => conds[k]
+        ),
+        status: "active",
+        earnings: 0,
+        lastQueried: "never",
+      })
       setPublished(true)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Unknown error"

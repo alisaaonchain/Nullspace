@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState } from "react"
 import { use } from "react"
 import Link from "next/link"
 import { useAccount, useConnectorClient } from "wagmi"
 import { VAULTS, CONDITION_TYPES, queryHistoryFor } from "@/lib/mock-data"
+import { useMergedVaults } from "@/lib/published-vaults"
 import { useCDRClient, accessVault } from "@/lib/cdr-client"
 import { fmt, truncAddr } from "@/lib/utils"
 import VaultArt from "@/components/shared/VaultArt"
@@ -65,7 +66,11 @@ export default function VaultDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = use(params)
-  const v = VAULTS.find((x) => x.id === id) || VAULTS[0]
+  const vaults = useMergedVaults(VAULTS)
+  const v = vaults.find((x) => x.id === id) || VAULTS[0]
+  const vaultId = v.id
+  const queryColumn = v.schema[1]
+  const defaultQuery = `SELECT ${queryColumn}, COUNT(*)\nFROM vault\nGROUP BY ${queryColumn}\nORDER BY 2 DESC\nLIMIT 20;`
   const { address, isConnected } = useAccount()
   const { data: connectorClient } = useConnectorClient({ query: { enabled: isConnected } })
   const { getWriteClient } = useCDRClient()
@@ -75,9 +80,8 @@ export default function VaultDetailPage({
   const [status, setStatus] = useState("")
   const [txHash, setTxHash] = useState<string | null>(null)
   const [decryptedData, setDecryptedData] = useState<string | null>(null)
-  const [query, setQuery] = useState(
-    `SELECT ${v.schema[1]}, COUNT(*)\nFROM vault\nGROUP BY ${v.schema[1]}\nORDER BY 2 DESC\nLIMIT 20;`
-  )
+  const [query, setQuery] = useState("")
+  const activeQuery = query || defaultQuery
 
   const condState: Record<string, boolean> = {
     price: isConnected,
@@ -90,7 +94,7 @@ export default function VaultDetailPage({
   // CDR SDK — vault unlock flow
   // Attempts real accessCDR() call. If the vault UUID doesn't exist on-chain
   // (mock vaults), falls back to wallet signature demo.
-  const unlock = useCallback(async () => {
+  async function unlock() {
     if (!isConnected || !connectorClient || !address) {
       setStatus("Connect wallet first")
       return
@@ -118,7 +122,7 @@ export default function VaultDetailPage({
 
       // Fallback for mock vaults: sign a CDR read request message
       setStatus("Signing CDR read request…")
-      const message = `Nullspace CDR Read Request\nVault: ${v.id}\nQuery: ${query.slice(0, 64)}…\nTimestamp: ${Date.now()}`
+      const message = `Nullspace CDR Read Request\nVault: ${vaultId}\nQuery: ${activeQuery.slice(0, 64)}…\nTimestamp: ${Date.now()}`
 
       const viem = await import("viem")
       const walletClient = cdrClient.walletClient || viem.createWalletClient({
@@ -150,7 +154,7 @@ export default function VaultDetailPage({
     } finally {
       setRunning(false)
     }
-  }, [isConnected, connectorClient, address, id, v.id, query, getWriteClient])
+  }
 
   return (
     <div className="fade-in vault-detail">
@@ -329,7 +333,7 @@ export default function VaultDetailPage({
               <label className="vd-panel__label">Query</label>
               <textarea
                 className="vd-panel__textarea mono"
-                value={query}
+                value={activeQuery}
                 onChange={(e) => setQuery(e.target.value)}
                 spellCheck={false}
                 rows={5}
