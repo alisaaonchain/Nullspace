@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react"
 import Link from "next/link"
 import { VAULTS, CATEGORIES, SORTS } from "@/lib/mock-data"
+import { useMergedVaults } from "@/lib/published-vaults"
 import { fmt } from "@/lib/utils"
 import VaultArt from "@/components/shared/VaultArt"
 import { ChevronIcon, CheckIcon } from "@/components/shared/Icons"
@@ -86,18 +87,19 @@ function Dropdown({
 export default function MarketplacePage() {
   const [cat, setCat] = useState("All")
   const [sort, setSort] = useState("Newest")
+  const vaults = useMergedVaults(VAULTS)
 
-  const totalVaults = VAULTS.length
+  const totalVaults = vaults.length
   const queriesToday = 1426
-  const totalVolume = VAULTS.reduce((s, v) => s + v.earnings, 0)
+  const totalVolume = vaults.reduce((s, v) => s + v.earnings, 0)
 
   const filtered = useMemo(() => {
-    let list = VAULTS.filter((v) => cat === "All" || v.category === cat)
+    let list = vaults.filter((v) => cat === "All" || v.category === cat)
     if (sort === "Price") list = [...list].sort((a, b) => b.price - a.price)
     else if (sort === "Most Queried")
       list = [...list].sort((a, b) => b.queries - a.queries)
     return list
-  }, [cat, sort])
+  }, [cat, sort, vaults])
 
   return (
     <div className="fade-in">
